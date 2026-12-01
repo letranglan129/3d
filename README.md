@@ -20,7 +20,7 @@ Nếu ô cài đặt báo lỗi, xem tên bước và thông báo phía trên tr
 
 - **Texture** — đặt `ENABLE_TEXTURE = True` trong ô cài đặt rồi chạy lại ô đó. Colab biên dịch rasterizer bằng `nvcc` tương thích với CUDA của PyTorch. Lần đầu tạo texture sẽ tải thêm model Paint và Delight. [Model Paint và Delight](https://huggingface.co/tencent/Hunyuan3D-2)
 - **Text-to-3D** — điền `PROMPT` trong ô tạo mesh, hoặc đặt `ENABLE_TEXT_TO_3D = True` trong ô Gradio. Chế độ này tải thêm HunyuanDiT và cần nhiều RAM, VRAM và dung lượng ổ đĩa hơn. [Model HunyuanDiT](https://huggingface.co/Tencent-Hunyuan/HunyuanDiT-v1.1-Diffusers-Distilled)
-- **Gradio** — đặt `START_GRADIO = True` trong ô cuối để mở giao diện có xem trước 3D và xuất GLB, OBJ, PLY hoặc STL. Trên Colab miễn phí, Google có thể kết thúc phiên khi dùng Web UI cho tác vụ tạo nội dung. Bạn có thể tạo GLB trực tiếp bằng các ô trước đó. [FAQ của Google Colab](https://research.google.com/colaboratory/faq.html)
+- **Gradio** — đặt `START_GRADIO = True` trong ô cuối. Ô này hiện tiến trình khởi động rồi nhúng giao diện xem trước 3D và xuất GLB, OBJ, PLY hoặc STL ngay trong notebook. Trên Colab miễn phí, Google có thể kết thúc phiên khi dùng Web UI cho tác vụ tạo nội dung. Bạn có thể tạo GLB trực tiếp bằng các ô trước đó. [FAQ của Google Colab](https://research.google.com/colaboratory/faq.html)
 
 Nếu cài rasterizer thất bại, bạn vẫn có thể đặt `ENABLE_TEXTURE = False` và tạo hình bằng các thư viện đã cài. Nếu GPU hết bộ nhớ, thử giảm `RESOLUTION` xuống `196` hoặc chọn GPU có VRAM lớn hơn.
 
