@@ -1,0 +1,368 @@
+diff --git a/assets/modelviewer-template.html b/assets/modelviewer-template.html
+index 549b480..063c00c 100644
+--- a/assets/modelviewer-template.html
++++ b/assets/modelviewer-template.html
+@@ -1,9 +1,10 @@
+ <!DOCTYPE html>
++<!-- Modified for Google Colab. -->
+ <html>
+ 
+ <head>
+     <!-- Import the component -->
+-    <script src="https://cdn.jsdelivr.net/npm/@google/model-viewer@3.1.1/dist/model-viewer.min.js" type="module"></script>
++    <script src="../model-viewer/model-viewer.min.js" type="module"></script>
+ 
+     <script>
+         document.addEventListener('DOMContentLoaded', () => {
+@@ -13,12 +14,12 @@
+             modelViewers.forEach(modelViewer => {
+                 // modelViewer.setAttribute(
+                 //     "environment-image",
+-                //     "/static/env_maps/gradient.jpg"
++                //     "../env_maps/gradient.jpg"
+                 // );
+                 // if (!isSafari) {
+                 //     modelViewer.setAttribute(
+                 //         "environment-image",
+-                //         "/static/env_maps/gradient.jpg"
++                //         "../env_maps/gradient.jpg"
+                 //     );
+                 // } else {
+                 //     modelViewer.addEventListener('load', (event) => {
+@@ -78,4 +79,4 @@
+ </div>
+ </body>
+ 
+-</html>
+\ No newline at end of file
++</html>
+diff --git a/assets/modelviewer-textured-template.html b/assets/modelviewer-textured-template.html
+index 5f84cae..ba8e70e 100644
+--- a/assets/modelviewer-textured-template.html
++++ b/assets/modelviewer-textured-template.html
+@@ -1,9 +1,10 @@
+ <!DOCTYPE html>
++<!-- Modified for Google Colab. -->
+ <html>
+ 
+ <head>
+     <!-- Import the component -->
+-    <script src="https://cdn.jsdelivr.net/npm/@google/model-viewer@3.1.1/dist/model-viewer.min.js"
++    <script src="../model-viewer/model-viewer.min.js"
+             type="module"></script>
+     <style>
+         body {
+@@ -109,7 +110,7 @@
+             window_state.textures.push(modelViewer.model.materials[i].pbrMetallicRoughness.baseColorTexture.texture);
+         }
+         window_state.exposure = modelViewer.exposure;
+-        modelViewer.environmentImage = '/static/env_maps/gradient.jpg';
++        modelViewer.environmentImage = '../env_maps/gradient.jpg';
+         for (let i = 0; i < modelViewer.model.materials.length; i++) {
+             modelViewer.model.materials[i].pbrMetallicRoughness.baseColorTexture.setTexture(null);
+         }
+@@ -123,7 +124,7 @@
+         geometryButton.classList.remove('checked');
+         let modelViewer = document.getElementById('modelviewer');
+         if (modelViewer.model.materials[0].pbrMetallicRoughness.baseColorTexture.texture !== null) return;
+-        modelViewer.environmentImage = '/static/env_maps/white.jpg';
++        modelViewer.environmentImage = '../env_maps/white.jpg';
+         for (let i = 0; i < modelViewer.model.materials.length; i++) {
+             modelViewer.model.materials[i].pbrMetallicRoughness.baseColorTexture.setTexture(window_state.textures[i]);
+         }
+@@ -133,4 +134,4 @@
+ </script>
+ </body>
+ 
+-</html>
+\ No newline at end of file
++</html>
+diff --git a/gradio_app.py b/gradio_app.py
+index 9a18328..8a88acb 100644
+--- a/gradio_app.py
++++ b/gradio_app.py
+@@ -12,14 +12,13 @@
+ # fine-tuning enabling code and other elements of the foregoing made publicly available
+ # by Tencent in accordance with TENCENT HUNYUAN COMMUNITY LICENSE AGREEMENT.
+ 
++# Modified for Google Colab.
+ import os
+ import random
+ import shutil
+ import time
+ import uuid
+-from glob import glob
+ from pathlib import Path
+-import spaces
+ 
+ import torch
+ import trimesh
+@@ -30,43 +29,37 @@ from hy3dgen.shapegen.utils import logger
+ 
+ import gradio as gr
+ 
+-MAX_SEED = 1e7
++MAX_SEED = 10_000_000
+ 
+-if True:
+-    import os
+-    import shlex
+-    import subprocess
+-
+-    print("cd /home/user/app/hy3dgen/texgen/differentiable_renderer/ && bash compile_mesh_painter.sh")
+-    os.system("cd /home/user/app/hy3dgen/texgen/differentiable_renderer/ && bash compile_mesh_painter.sh")
+-    print("install custom")
+-    subprocess.run(shlex.split("pip install custom_rasterizer-0.1-cp310-cp310-linux_x86_64.whl"), check=True)
+-
+-
+-@spaces.GPU(duration=60)
+-def _gpu_placeholder():
+-    """Placeholder to ensure HuggingFace Spaces detects a @spaces.GPU function during startup."""
+-    pass
++PROJECT_DIR = Path(__file__).resolve().parent
++ASSETS_DIR = PROJECT_DIR / "assets"
+ 
+ 
+ def get_example_img_list():
+     print("Loading example img list ...")
+-    return sorted(glob("./assets/example_images/**/*.png", recursive=True))
++    return sorted(str(path) for path in (ASSETS_DIR / "example_images").rglob("*.png"))
+ 
+ 
+ def get_example_txt_list():
+     print("Loading example txt list ...")
+     txt_list = list()
+-    for line in open("./assets/example_prompts.txt", encoding="utf-8"):
++    for line in (ASSETS_DIR / "example_prompts.txt").read_text(encoding="utf-8").splitlines():
+         txt_list.append(line.strip())
+     return txt_list
+ 
+ 
++def _is_job_folder(path):
++    try:
++        return str(uuid.UUID(path.name)) == path.name
++    except ValueError:
++        return False
++
++
+ def gen_save_folder(max_size=200):
+     os.makedirs(SAVE_DIR, exist_ok=True)
+ 
+     # 获取所有文件夹路径
+-    dirs = [f for f in Path(SAVE_DIR).iterdir() if f.is_dir()]
++    dirs = [path for path in Path(SAVE_DIR).iterdir() if path.is_dir() and _is_job_folder(path)]
+ 
+     # 如果文件夹数量超过 max_size，删除创建时间最久的文件夹
+     if len(dirs) >= max_size:
+@@ -105,24 +98,24 @@ def build_model_viewer_html(save_folder, height=660, width=790, textured=False):
+     # Remove first folder from path to make relative path
+     if textured:
+         related_path = "./textured_mesh.glb"
+-        template_name = "./assets/modelviewer-textured-template.html"
++        template_name = "modelviewer-textured-template.html"
+         output_html_path = os.path.join(save_folder, "textured_mesh.html")
+     else:
+         related_path = "./white_mesh.glb"
+-        template_name = "./assets/modelviewer-template.html"
++        template_name = "modelviewer-template.html"
+         output_html_path = os.path.join(save_folder, "white_mesh.html")
+     offset = 50 if textured else 10
+-    with open(os.path.join(CURRENT_DIR, template_name), "r", encoding="utf-8") as f:
++    with open(ASSETS_DIR / template_name, "r", encoding="utf-8") as f:
+         template_html = f.read()
+ 
+     with open(output_html_path, "w", encoding="utf-8") as f:
+         template_html = template_html.replace("#height#", f"{height - offset}")
+         template_html = template_html.replace("#width#", f"{width}")
+-        template_html = template_html.replace("#src#", f"{related_path}/")
++        template_html = template_html.replace("#src#", related_path)
+         f.write(template_html)
+ 
+-    rel_path = os.path.relpath(output_html_path, SAVE_DIR)
+-    iframe_tag = f'<iframe src="/static/{rel_path}" height="{height}" width="100%" frameborder="0"></iframe>'
++    rel_path = Path(output_html_path).relative_to(SAVE_DIR).as_posix()
++    iframe_tag = f'<iframe src="./static/{rel_path}" height="{height}" width="100%" frameborder="0"></iframe>'
+     print(f"Find html file {output_html_path}, {os.path.exists(output_html_path)}, relative HTML path is /static/{rel_path}")
+ 
+     return f"""
+@@ -132,7 +125,6 @@ def build_model_viewer_html(save_folder, height=660, width=790, textured=False):
+     """
+ 
+ 
+-@spaces.GPU(duration=60)
+ def _gen_shape(
+     caption=None,
+     image=None,
+@@ -241,7 +233,6 @@ def _gen_shape(
+     return mesh, main_image, save_folder, stats, seed
+ 
+ 
+-@spaces.GPU(duration=60)
+ def generation_all(
+     caption=None,
+     image=None,
+@@ -306,7 +297,6 @@ def generation_all(
+     )
+ 
+ 
+-@spaces.GPU(duration=60)
+ def shape_generation(
+     caption=None,
+     image=None,
+@@ -641,7 +631,7 @@ if __name__ == "__main__":
+     parser.add_argument("--host", type=str, default="0.0.0.0")
+     parser.add_argument("--device", type=str, default="cuda")
+     parser.add_argument("--mc_algo", type=str, default="mc")
+-    parser.add_argument("--cache-path", type=str, default="gradio_cache")
++    parser.add_argument("--cache-path", type=str, default=str(PROJECT_DIR / "gradio_cache"))
+     parser.add_argument("--enable_t23d", action="store_true")
+     parser.add_argument("--disable_tex", action="store_true")
+     parser.add_argument("--enable_flashvdm", action="store_true")
+@@ -653,7 +643,6 @@ if __name__ == "__main__":
+     SAVE_DIR = args.cache_path
+     os.makedirs(SAVE_DIR, exist_ok=True)
+ 
+-    CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+     MV_MODE = "mv" in args.model_path
+     TURBO_MODE = "turbo" in args.subfolder
+ 
+@@ -699,12 +688,11 @@ if __name__ == "__main__":
+             print("Please try to install requirements by following README.md")
+             HAS_TEXTUREGEN = False
+ 
+-    HAS_T2I = True
+-    if args.enable_t23d:
++    HAS_T2I = args.enable_t23d
++    if HAS_T2I:
+         from hy3dgen.text2image import HunyuanDiTPipeline
+ 
+         t2i_worker = HunyuanDiTPipeline("Tencent-Hunyuan/HunyuanDiT-v1.1-Diffusers-Distilled")
+-        HAS_T2I = True
+ 
+     from hy3dgen.rembg import BackgroundRemover
+     from hy3dgen.shapegen import (
+@@ -739,23 +727,15 @@ if __name__ == "__main__":
+     static_dir = Path(SAVE_DIR).absolute()
+     static_dir.mkdir(parents=True, exist_ok=True)
+     app.mount("/static", StaticFiles(directory=static_dir, html=True), name="static")
+-    shutil.copytree("./assets/env_maps", os.path.join(static_dir, "env_maps"), dirs_exist_ok=True)
++    for asset_folder in ("env_maps", "model-viewer"):
++        shutil.copytree(ASSETS_DIR / asset_folder, static_dir / asset_folder, dirs_exist_ok=True)
+ 
+     if args.low_vram_mode:
+         torch.cuda.empty_cache()
+     demo = build_app()
+-    app = gr.mount_gradio_app(app, demo, path="/")
+-
+-    # ZeroGPU's "@spaces.GPU function detected" scan is normally triggered by a monkey-patch
+-    # on gr.Blocks.launch(). This app never calls demo.launch() (it uses mount_gradio_app +
+-    # uvicorn.run instead), so that patch never fires and the ZeroGPU scheduler kills the app
+-    # with "No @spaces.GPU function detected during startup" even though functions above ARE
+-    # decorated. Run the same startup/report step manually.
+-    try:
+-        import spaces.zero as _spaces_zero
+-        if hasattr(_spaces_zero, "startup"):
+-            _spaces_zero.startup()
+-    except Exception as _zerogpu_startup_exc:
+-        print(f"[zerogpu] manual startup report failed (non-fatal): {_zerogpu_startup_exc}")
++    app = gr.mount_gradio_app(
++        app, demo, path="/",
++        allowed_paths=[str(static_dir), str(ASSETS_DIR / "example_images")],
++    )
+ 
+     uvicorn.run(app, host=args.host, port=args.port)
+diff --git a/hy3dgen/shapegen/pipelines.py b/hy3dgen/shapegen/pipelines.py
+index 52b5e54..fdcae1b 100644
+--- a/hy3dgen/shapegen/pipelines.py
++++ b/hy3dgen/shapegen/pipelines.py
+@@ -12,6 +12,7 @@
+ # fine-tuning enabling code and other elements of the foregoing made publicly available
+ # by Tencent in accordance with TENCENT HUNYUAN COMMUNITY LICENSE AGREEMENT.
+ 
++# Modified for Google Colab.
+ import copy
+ import importlib
+ import inspect
+@@ -168,12 +169,12 @@ class Hunyuan3DDiTPipeline:
+             ckpt = torch.load(ckpt_path, map_location='cpu', weights_only=True)
+         # load model
+         model = instantiate_from_config(config['model'])
+-        model.load_state_dict(ckpt['model'])
++        model.load_state_dict(ckpt['model'], assign=bool(use_safetensors))
+         vae = instantiate_from_config(config['vae'])
+-        vae.load_state_dict(ckpt['vae'])
++        vae.load_state_dict(ckpt['vae'], assign=bool(use_safetensors))
+         conditioner = instantiate_from_config(config['conditioner'])
+         if 'conditioner' in ckpt:
+-            conditioner.load_state_dict(ckpt['conditioner'])
++            conditioner.load_state_dict(ckpt['conditioner'], assign=bool(use_safetensors))
+         image_processor = instantiate_from_config(config['image_processor'])
+         scheduler = instantiate_from_config(config['scheduler'])
+ 
+diff --git a/hy3dgen/shapegen/utils.py b/hy3dgen/shapegen/utils.py
+index 044af1b..fb0d3e2 100644
+--- a/hy3dgen/shapegen/utils.py
++++ b/hy3dgen/shapegen/utils.py
+@@ -12,6 +12,7 @@
+ # fine-tuning enabling code and other elements of the foregoing made publicly available
+ # by Tencent in accordance with TENCENT HUNYUAN COMMUNITY LICENSE AGREEMENT.
+ 
++# Modified for Google Colab.
+ import logging
+ import os
+ from functools import wraps
+@@ -92,36 +93,22 @@ def smart_load_model(
+     use_safetensors,
+     variant,
+ ):
+-    original_model_path = model_path
+-    # try local path
+-    base_dir = os.environ.get('HY3DGEN_MODELS', '~/.cache/hy3dgen')
+-    model_path = os.path.expanduser(os.path.join(base_dir, model_path, subfolder))
+-    logger.info(f'Try to load model from local path: {model_path}')
+-    if not os.path.exists(model_path):
+-        logger.info('Model path not exists, try to download from huggingface')
+-        try:
+-            from huggingface_hub import snapshot_download
+-            # 只下载指定子目录
+-            path = snapshot_download(
+-                repo_id=original_model_path,
+-                allow_patterns=[f"{subfolder}/*"],  # 关键修改：模式匹配子文件夹
+-            )
+-            model_path = os.path.join(path, subfolder)  # 保持路径拼接逻辑不变
+-        except ImportError:
+-            logger.warning(
+-                "You need to install HuggingFace Hub to load models from the hub."
+-            )
+-            raise RuntimeError(f"Model path {model_path} not found")
+-        except Exception as e:
+-            raise e
+-
+-    if not os.path.exists(model_path):
+-        raise FileNotFoundError(f"Model path {original_model_path} not found")
+-
+-    extension = 'ckpt' if not use_safetensors else 'safetensors'
+-    variant = '' if variant is None else f'.{variant}'
+-    ckpt_name = f'model{variant}.{extension}'
+-    config_path = os.path.join(model_path, 'config.yaml')
+-    ckpt_path = os.path.join(model_path, ckpt_name)
++    extension = "safetensors" if use_safetensors else "ckpt"
++    suffix = "" if variant is None else f".{variant}"
++    checkpoint = f"model{suffix}.{extension}"
++
++    base_dir = os.path.expanduser(os.environ.get("HY3DGEN_MODELS", "~/.cache/hy3dgen"))
++    local_dir = os.path.join(base_dir, model_path, subfolder)
++    config_path = os.path.join(local_dir, "config.yaml")
++    ckpt_path = os.path.join(local_dir, checkpoint)
++    if os.path.isfile(config_path) and os.path.isfile(ckpt_path):
++        return config_path, ckpt_path
++    if os.path.exists(model_path) or os.path.isabs(model_path):
++        raise FileNotFoundError(f"Expected config.yaml and {checkpoint} in {local_dir}")
++
++    from huggingface_hub import hf_hub_download
++
++    logger.info(f"Downloading {model_path}/{subfolder} from Hugging Face")
++    config_path = hf_hub_download(model_path, "config.yaml", subfolder=subfolder)
++    ckpt_path = hf_hub_download(model_path, checkpoint, subfolder=subfolder)
+     return config_path, ckpt_path
+-
