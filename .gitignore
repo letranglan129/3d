@@ -1,6 +1,7 @@
 .venv/
 .model-cache/
 .gradio-server.log
+.setup-colab.log
 __pycache__/
 *.py[cod]
 *.so

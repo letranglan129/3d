@@ -14,6 +14,8 @@ Lần chạy đầu cần Internet để cài gói Python và tải model vào `
 
 Trình cài đặt dùng Python 3.12 hoặc 3.13 và PyTorch CUDA có sẵn trong phiên GPU. Nếu phiên mặc định dùng Python khác, chọn một phiên bản runtime phù hợp trong hộp thoại đổi runtime. [Các phiên bản runtime của Colab](https://research.google.com/colaboratory/runtime-version-faq.html)
 
+Nếu ô cài đặt báo lỗi, xem tên bước và thông báo phía trên trong output. Notebook lưu toàn bộ log tại `/content/hunyuan3d-github/.setup-colab.log` khi chạy từ GitHub.
+
 ## Tùy chọn
 
 - **Texture** — đặt `ENABLE_TEXTURE = True` trong ô cài đặt rồi chạy lại ô đó. Colab biên dịch rasterizer bằng `nvcc` tương thích với CUDA của PyTorch. Lần đầu tạo texture sẽ tải thêm model Paint và Delight. [Model Paint và Delight](https://huggingface.co/tencent/Hunyuan3D-2)
